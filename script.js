@@ -1,11 +1,12 @@
 /**
- * TALLAP — Luminous Kinetic Particle & Light-Sweep Animation
+ * TALLAP — Interactive 3D Kinetic Stardust, Cursor Ribbon & Singularity Physics
  *
- * Pure HTML5 Canvas + vanilla JavaScript (60fps, Retina/HiDPI aware).
- * - Stardust swirls in from an orbital vortex to form "TALLAP"
- * - Smooth autonomous iridescent light wave glides across each letter
- * - Subtle glowing holographic base shimmer for crisp legibility
- * - Interactive cursor gravity ripple + click/tap shockwave bursts
+ * Pure HTML5 Canvas + vanilla JavaScript (60fps, HiDPI/Retina sharp).
+ * Interactions:
+ * - Move cursor: 3D depth parallax tilt, cursor-lit holographic sheen, silky light
+ *   ribbon + comet sparks, magnetic energy arcs, and fluid vortex wake through TALLAP.
+ * - Click & hold: Gravity singularity vortex spirals particles into a spinning halo.
+ * - Click / release: Chromatic supernova shockwave + spark burst, then elastic reform.
  */
 
 (() => {
@@ -19,20 +20,20 @@
   const WORD = "TALLAP";
   const FONT_FAMILY = '"Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-  // Color palette across the word (cyan -> sky -> indigo -> violet -> magenta-pearl)
+  // Electric aurora spectrum across TALLAP (cyan -> azure -> indigo -> violet -> neon fuchsia)
   const PALETTE = [
-    { r: 56, g: 189, b: 248 },   // Cyan
+    { r: 34, g: 211, b: 238 },   // Electric Cyan
+    { r: 56, g: 189, b: 248 },   // Sky
     { r: 99, g: 102, b: 241 },   // Indigo
-    { r: 139, g: 92, b: 246 },   // Violet
-    { r: 192, g: 132, b: 252 },  // Orchid
-    { r: 224, g: 242, b: 254 },  // Ice White
+    { r: 168, g: 85, b: 247 },   // Violet
+    { r: 232, g: 121, b: 249 },  // Neon Orchid
+    { r: 244, g: 114, b: 182 },  // Rose Star
   ];
 
   let width = 0;
   let height = 0;
   let dpr = 1;
 
-  // Text layout bounds (shared between particle sampling & holographic glow)
   let textMetrics = {
     fontSize: 160,
     letterSpacing: 24,
@@ -45,19 +46,35 @@
   let particles = [];
   let ambientStars = [];
   let shockwaves = [];
+  let cursorTrail = [];
+  let cursorSparks = [];
+
+  // Smooth 3D tilt state driven by cursor position
+  const tilt = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+  };
 
   const pointer = {
     x: -9999,
     y: -9999,
+    smoothX: -9999,
+    smoothY: -9999,
     vx: 0,
     vy: 0,
+    speed: 0,
     active: false,
-    radius: 130,
+    down: false,
+    holdTime: 0,
+    radius: 170,
+    arcRadius: 185,
   };
 
   let time = 0;
   let introProgress = 0;
-  let lastSweepTime = -2.2; // Triggers first light sweep shortly after intro settles
+  let lastSweepTime = -1.8;
 
   /* --------------------------------------------------------------------------
      Utilities
@@ -82,20 +99,18 @@
   }
 
   /* --------------------------------------------------------------------------
-     Compute Word Geometry & Sample Particles
+     Layout & Particle Sampling
      -------------------------------------------------------------------------- */
   function computeTextLayout(measureCtx) {
-    // Fit "TALLAP" generously across ~72% of viewport width (clamped for ultra-wide & mobile)
-    const maxTargetWidth = Math.min(width * 0.76, 980);
+    const maxTargetWidth = Math.min(width * 0.78, 1020);
     const minTargetWidth = Math.min(width * 0.86, 300);
     const targetWidth = Math.max(minTargetWidth, maxTargetWidth);
 
-    let fontSize = Math.min(width * 0.19, height * 0.34, 210);
+    let fontSize = Math.min(width * 0.2, height * 0.35, 220);
     fontSize = Math.max(54, fontSize);
 
     const spacingRatio = 0.16;
 
-    // Measure and fine-tune font size so total width matches target nicely
     const measureTotal = (size) => {
       measureCtx.font = `700 ${size}px ${FONT_FAMILY}`;
       const spacing = size * spacingRatio;
@@ -119,6 +134,7 @@
     const centerY = height / 2;
     const charCenters = [];
     let cursorX = startX;
+
     for (let i = 0; i < WORD.length; i++) {
       charCenters.push({
         char: WORD[i],
@@ -159,16 +175,14 @@
 
     const imgData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height).data;
 
-    // Bounding scan window for speed
     const padY = Math.ceil(textMetrics.fontSize * 0.75);
     const minY = Math.max(0, Math.floor(textMetrics.centerY - padY));
     const maxY = Math.min(offCanvas.height - 1, Math.ceil(textMetrics.centerY + padY));
     const minX = Math.max(0, Math.floor(textMetrics.startX - 24));
     const maxX = Math.min(offCanvas.width - 1, Math.ceil(textMetrics.startX + textMetrics.totalWidth + 24));
 
-    // Adaptive sampling density: ~1,900–2,600 silky-smooth particles across all screen sizes
     const area = Math.max(1, (maxX - minX) * (maxY - minY));
-    const targetSamples = width < 640 ? 1500 : 2400;
+    const targetSamples = width < 640 ? 1550 : 2550;
     const rawStep = Math.sqrt((area * 0.24) / targetSamples);
     const step = Math.max(3, Math.min(7, Math.round(rawStep)));
 
@@ -177,9 +191,8 @@
       for (let x = minX; x <= maxX; x += step) {
         const alpha = imgData[(y * offCanvas.width + x) * 4 + 3];
         if (alpha > 135) {
-          // Slight sub-pixel jitter avoids rigid grid banding
-          const jx = x + (Math.random() - 0.5) * (step * 0.55);
-          const jy = y + (Math.random() - 0.5) * (step * 0.55);
+          const jx = x + (Math.random() - 0.5) * (step * 0.52);
+          const jy = y + (Math.random() - 0.5) * (step * 0.52);
           points.push({ x: jx, y: jy });
         }
       }
@@ -188,11 +201,11 @@
     const prev = preservePositions ? particles : [];
     const centerX = width / 2;
     const centerY = height / 2;
-    const maxOrbit = Math.min(width, height) * 0.55;
+    const maxOrbit = Math.min(width, height) * 0.58;
 
     particles = points.map((pt, i) => {
       const normX = Math.max(0, Math.min(1, (pt.x - textMetrics.startX) / Math.max(1, textMetrics.totalWidth)));
-      const color = samplePalette(normX * 0.85 + Math.random() * 0.15);
+      const color = samplePalette(normX * 0.88 + Math.random() * 0.12);
 
       let startX;
       let startY;
@@ -201,51 +214,53 @@
         startX = old.x;
         startY = old.y;
       } else {
-        // Golden-angle cosmic spiral launch coordinates
-        const angle = i * 2.39996 + normX * 4;
-        const radius = (0.28 + Math.random() * 0.85) * maxOrbit;
+        const angle = i * 2.39996 + normX * 4.5;
+        const radius = (0.3 + Math.random() * 0.85) * maxOrbit;
         startX = centerX + Math.cos(angle) * radius;
         startY = centerY + Math.sin(angle) * radius * 0.65;
       }
 
-      const isStarNode = Math.random() < 0.11;
+      const isStarNode = Math.random() < 0.12;
+      // Subtle 3D depth plane per particle for true parallax sensation
+      const depth = (Math.random() - 0.5) * 2; // -1..1
 
       return {
         x: startX,
         y: startY,
         tx: pt.x,
         ty: pt.y,
-        vx: (Math.random() - 0.5) * 1.4,
-        vy: (Math.random() - 0.5) * 1.4,
+        vx: (Math.random() - 0.5) * 1.6,
+        vy: (Math.random() - 0.5) * 1.6,
         normX,
-        size: isStarNode ? 2.1 + Math.random() * 1.3 : 1.05 + Math.random() * 1.05,
+        depth,
+        size: isStarNode ? 2.1 + Math.random() * 1.35 : 1.05 + Math.random() * 1.1,
         isStarNode,
         r: color.r,
         g: color.g,
         b: color.b,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.7 + Math.random() * 1.1,
-        spring: 0.048 + Math.random() * 0.032,
+        speed: 0.75 + Math.random() * 1.15,
+        spring: 0.052 + Math.random() * 0.032,
         friction: 0.84 + Math.random() * 0.05,
-        delay: normX * 0.55 + Math.random() * 0.25, // Staggered T -> A -> L -> L -> A -> P arrival
+        delay: normX * 0.5 + Math.random() * 0.22,
         energy: 0,
       };
     });
   }
 
   function buildAmbientStars() {
-    const count = width < 640 ? 55 : 105;
+    const count = width < 640 ? 65 : 125;
     ambientStars = Array.from({ length: count }, () => {
       const c = samplePalette(Math.random());
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.22,
-        vy: -0.08 - Math.random() * 0.18,
-        size: 0.7 + Math.random() * 1.7,
-        alpha: 0.18 + Math.random() * 0.45,
+        vx: (Math.random() - 0.5) * 0.24,
+        vy: -0.08 - Math.random() * 0.2,
+        size: 0.7 + Math.random() * 1.85,
+        alpha: 0.2 + Math.random() * 0.48,
         phase: Math.random() * Math.PI * 2,
-        depth: 0.3 + Math.random() * 0.9,
+        depth: 0.35 + Math.random() * 1.4,
         r: c.r,
         g: c.g,
         b: c.b,
@@ -254,22 +269,48 @@
   }
 
   /* --------------------------------------------------------------------------
-     Shockwave Burst on Click / Tap
+     Dynamic Cursor Sparks & Chromatic Shockwaves
      -------------------------------------------------------------------------- */
-  function triggerShockwave(x, y) {
+  function spawnCursorSparks(x, y, vx, vy, count = 2, burst = false) {
+    for (let i = 0; i < count; i++) {
+      if (cursorSparks.length >= 160) cursorSparks.shift();
+      const angle = burst
+        ? Math.random() * Math.PI * 2
+        : Math.atan2(vy, vx) + Math.PI + (Math.random() - 0.5) * 1.4;
+      const spd = burst
+        ? 2.5 + Math.random() * 7.5
+        : 0.6 + Math.random() * 2.4;
+      const c = samplePalette(Math.random());
+      cursorSparks.push({
+        x: x + (Math.random() - 0.5) * 6,
+        y: y + (Math.random() - 0.5) * 6,
+        vx: Math.cos(angle) * spd + (burst ? 0 : vx * 0.12),
+        vy: Math.sin(angle) * spd + (burst ? 0 : vy * 0.12),
+        life: 1,
+        decay: burst ? 0.018 + Math.random() * 0.018 : 0.025 + Math.random() * 0.025,
+        size: burst ? 1.5 + Math.random() * 2.2 : 1 + Math.random() * 1.6,
+        r: c.r,
+        g: c.g,
+        b: c.b,
+      });
+    }
+  }
+
+  function triggerShockwave(x, y, power = 1) {
     shockwaves.push({
       x,
       y,
-      radius: 10,
-      maxRadius: Math.max(width, height) * 0.55,
-      speed: 14,
-      strength: 22,
-      alpha: 0.85,
+      radius: 12,
+      maxRadius: Math.max(width, height) * (0.52 + power * 0.15),
+      speed: 14 + power * 3,
+      strength: 24 * power,
+      alpha: 0.92,
     });
+    spawnCursorSparks(x, y, 0, 0, Math.round(22 * power), true);
   }
 
   /* --------------------------------------------------------------------------
-     Resize Handling
+     Resize
      -------------------------------------------------------------------------- */
   function resize(preserve = false) {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -282,18 +323,19 @@
     canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    pointer.radius = Math.min(155, Math.max(95, width * 0.12));
+    pointer.radius = Math.min(185, Math.max(110, width * 0.14));
+    pointer.arcRadius = pointer.radius * 1.12;
 
     buildParticles(preserve);
     buildAmbientStars();
   }
 
   /* --------------------------------------------------------------------------
-     Render Loop
+     Drawing Layers
      -------------------------------------------------------------------------- */
   function drawAmbientStars() {
-    const px = pointer.active ? (pointer.x - width / 2) * 0.015 : 0;
-    const py = pointer.active ? (pointer.y - height / 2) * 0.015 : 0;
+    const px = tilt.x * 32;
+    const py = tilt.y * 24;
 
     for (const s of ambientStars) {
       s.x += s.vx;
@@ -303,7 +345,7 @@
       if (s.x < -10) s.x = width + 10;
       if (s.x > width + 10) s.x = -10;
 
-      const twinkle = 0.55 + 0.45 * Math.sin(time * 1.6 + s.phase);
+      const twinkle = 0.52 + 0.48 * Math.sin(time * 1.8 + s.phase);
       const sx = s.x - px * s.depth;
       const sy = s.y - py * s.depth;
 
@@ -315,15 +357,26 @@
   }
 
   function drawHolographicBase(sweepNorm) {
-    if (introProgress < 0.35) return;
+    if (introProgress < 0.3) return;
 
-    const fade = Math.min(1, (introProgress - 0.35) / 1.1);
+    const fade = Math.min(1, (introProgress - 0.3) / 1.0);
+    const offsetX = tilt.x * 16;
+    const offsetY = tilt.y * 12;
+
     ctx.save();
+    ctx.translate(offsetX, offsetY);
     ctx.font = `700 ${textMetrics.fontSize}px ${FONT_FAMILY}`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
 
-    // Soft glowing ghost fill + travelling specular sheen across TALLAP
+    // Reactive sheen follows either the autonomous sweep OR the live cursor spotlight!
+    let highlightNorm = sweepNorm;
+    let highlightStrength = 0.18;
+    if (pointer.active && sweepNorm < 0) {
+      highlightNorm = (pointer.smoothX - textMetrics.startX) / Math.max(1, textMetrics.totalWidth);
+      highlightStrength = 0.24;
+    }
+
     const grad = ctx.createLinearGradient(
       textMetrics.startX,
       textMetrics.centerY,
@@ -331,32 +384,151 @@
       textMetrics.centerY
     );
 
-    const sweepCenter = Math.max(-0.2, Math.min(1.2, sweepNorm));
-    const s0 = Math.max(0, Math.min(1, sweepCenter - 0.16));
-    const s1 = Math.max(0, Math.min(1, sweepCenter));
-    const s2 = Math.max(0, Math.min(1, sweepCenter + 0.16));
+    const c = Math.max(-0.2, Math.min(1.2, highlightNorm));
+    const s0 = Math.max(0, Math.min(1, c - 0.18));
+    const s1 = Math.max(0, Math.min(1, c));
+    const s2 = Math.max(0, Math.min(1, c + 0.18));
 
-    grad.addColorStop(0, `rgba(56, 189, 248, ${(0.045 * fade).toFixed(3)})`);
-    grad.addColorStop(s0, `rgba(99, 102, 241, ${(0.055 * fade).toFixed(3)})`);
-    grad.addColorStop(s1, `rgba(224, 242, 254, ${(0.18 * fade).toFixed(3)})`);
-    grad.addColorStop(s2, `rgba(168, 85, 247, ${(0.055 * fade).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(192, 132, 252, ${(0.045 * fade).toFixed(3)})`);
+    grad.addColorStop(0, `rgba(34, 211, 238, ${(0.045 * fade).toFixed(3)})`);
+    grad.addColorStop(s0, `rgba(99, 102, 241, ${(0.06 * fade).toFixed(3)})`);
+    grad.addColorStop(s1, `rgba(224, 242, 254, ${(highlightStrength * fade).toFixed(3)})`);
+    grad.addColorStop(s2, `rgba(217, 70, 239, ${(0.06 * fade).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(244, 114, 182, ${(0.045 * fade).toFixed(3)})`);
 
     ctx.fillStyle = grad;
-    ctx.shadowColor = "rgba(99, 102, 241, 0.35)";
-    ctx.shadowBlur = 28;
+    ctx.shadowColor = pointer.down
+      ? "rgba(232, 121, 249, 0.55)"
+      : "rgba(99, 102, 241, 0.38)";
+    ctx.shadowBlur = pointer.down ? 38 : 28;
 
     for (const item of textMetrics.charCenters) {
       ctx.fillText(item.char, item.x, textMetrics.centerY);
     }
 
-    // Crisp whisper-thin rim highlight
+    // Crisp illuminated rim outline
     ctx.shadowBlur = 0;
     ctx.lineWidth = 1;
-    ctx.strokeStyle = `rgba(165, 180, 252, ${(0.09 * fade).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(165, 180, 252, ${(0.1 * fade).toFixed(3)})`;
     for (const item of textMetrics.charCenters) {
       ctx.strokeText(item.char, item.x, textMetrics.centerY);
     }
+
+    ctx.restore();
+  }
+
+  function drawCursorRibbonAndSparks() {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // Tapered bioluminescent ribbon along cursor movement history
+    if (cursorTrail.length > 2) {
+      for (let i = 1; i < cursorTrail.length; i++) {
+        const prev = cursorTrail[i - 1];
+        const curr = cursorTrail[i];
+        const progress = i / cursorTrail.length;
+        const alpha = progress * progress * curr.life * 0.55;
+        if (alpha < 0.01) continue;
+
+        const col = samplePalette(1 - progress);
+        ctx.strokeStyle = `rgba(${col.r}, ${col.g}, ${col.b}, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.8, progress * (pointer.down ? 6.5 : 4.2));
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.stroke();
+      }
+    }
+
+    // Decay & prune ribbon points
+    for (let i = cursorTrail.length - 1; i >= 0; i--) {
+      cursorTrail[i].life -= 0.045;
+      if (cursorTrail[i].life <= 0) {
+        cursorTrail.splice(i, 1);
+      }
+    }
+
+    // Glowing sparks peeled off cursor & shockwaves
+    for (let i = cursorSparks.length - 1; i >= 0; i--) {
+      const sp = cursorSparks[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vx *= 0.96;
+      sp.vy *= 0.96;
+      sp.life -= sp.decay;
+
+      if (sp.life <= 0) {
+        cursorSparks.splice(i, 1);
+        continue;
+      }
+
+      const alpha = sp.life * sp.life;
+      ctx.fillStyle = `rgba(${sp.r}, ${sp.g}, ${sp.b}, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawCustomCursor() {
+    if (!pointer.active) return;
+
+    const x = pointer.smoothX;
+    const y = pointer.smoothY;
+    const holdBoost = Math.min(1, pointer.holdTime * 1.4);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // Soft ambient cursor spotlight
+    const auraR = pointer.radius * (pointer.down ? 1.35 : 1.05);
+    const halo = ctx.createRadialGradient(x, y, 0, x, y, auraR);
+    if (pointer.down) {
+      halo.addColorStop(0, "rgba(232, 121, 249, 0.28)");
+      halo.addColorStop(0.35, "rgba(99, 102, 241, 0.14)");
+      halo.addColorStop(1, "rgba(34, 211, 238, 0)");
+    } else {
+      halo.addColorStop(0, "rgba(56, 189, 248, 0.16)");
+      halo.addColorStop(0.45, "rgba(139, 92, 246, 0.07)");
+      halo.addColorStop(1, "rgba(99, 102, 241, 0)");
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, y, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Precision outer kinetic ring (contracts & spins when holding to pull gravity)
+    const ringR = pointer.down
+      ? 14 + Math.sin(time * 10) * 2.5 + holdBoost * 10
+      : 16 + Math.min(14, pointer.speed * 0.45);
+    ctx.strokeStyle = pointer.down
+      ? "rgba(240, 171, 252, 0.85)"
+      : "rgba(125, 211, 252, 0.55)";
+    ctx.lineWidth = pointer.down ? 1.8 : 1.2;
+    ctx.beginPath();
+    ctx.arc(x, y, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting micro-satellites on the cursor ring when holding
+    if (pointer.down) {
+      for (let k = 0; k < 3; k++) {
+        const a = time * 5.5 + (k * Math.PI * 2) / 3;
+        const sx = x + Math.cos(a) * (ringR + 5);
+        const sy = y + Math.sin(a) * (ringR + 5);
+        ctx.fillStyle = "rgba(224, 242, 254, 0.95)";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Crisp glowing center dot
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, pointer.down ? 3.8 : 2.6, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
@@ -365,7 +537,7 @@
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i];
       sw.radius += sw.speed;
-      sw.alpha *= 0.945;
+      sw.alpha *= 0.94;
 
       if (sw.radius > sw.maxRadius || sw.alpha < 0.015) {
         shockwaves.splice(i, 1);
@@ -373,135 +545,173 @@
       }
 
       ctx.save();
-      ctx.strokeStyle = `rgba(125, 211, 252, ${(sw.alpha * 0.55).toFixed(3)})`;
-      ctx.lineWidth = 2;
+      ctx.globalCompositeOperation = "lighter";
+
+      // Leading electric cyan ring
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(sw.alpha * 0.72).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = `rgba(168, 85, 247, ${(sw.alpha * 0.25).toFixed(3)})`;
-      ctx.lineWidth = 7;
+      // Trailing chromatic magenta-violet bloom ring
+      ctx.strokeStyle = `rgba(217, 70, 239, ${(sw.alpha * 0.36).toFixed(3)})`;
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(sw.x, sw.y, Math.max(1, sw.radius - 6), 0, Math.PI * 2);
+      ctx.arc(sw.x, sw.y, Math.max(1, sw.radius - 7), 0, Math.PI * 2);
       ctx.stroke();
+
       ctx.restore();
     }
   }
 
+  /* --------------------------------------------------------------------------
+     Main Animation Loop
+     -------------------------------------------------------------------------- */
   function animate() {
     time += 0.016;
     introProgress = Math.min(3, introProgress + 0.016);
 
-    // Subtle motion-trail clear (gives flying sparks silky comet tails)
-    ctx.fillStyle = "rgba(4, 5, 10, 0.26)";
+    // Smooth pointer interpolation & 3D tilt tracking
+    if (pointer.active) {
+      if (pointer.smoothX < -5000) {
+        pointer.smoothX = pointer.x;
+        pointer.smoothY = pointer.y;
+      } else {
+        pointer.smoothX = lerp(pointer.smoothX, pointer.x, 0.32);
+        pointer.smoothY = lerp(pointer.smoothY, pointer.y, 0.32);
+      }
+      tilt.targetX = ((pointer.smoothX / Math.max(1, width)) - 0.5) * 2;
+      tilt.targetY = ((pointer.smoothY / Math.max(1, height)) - 0.5) * 2;
+
+      if (pointer.down) {
+        pointer.holdTime += 0.016;
+      }
+    } else {
+      tilt.targetX = 0;
+      tilt.targetY = 0;
+    }
+
+    tilt.x = lerp(tilt.x, tilt.targetX, 0.06);
+    tilt.y = lerp(tilt.y, tilt.targetY, 0.06);
+
+    // Silky motion-trail clear
+    ctx.fillStyle = "rgba(3, 4, 10, 0.25)";
     ctx.fillRect(0, 0, width, height);
 
     drawAmbientStars();
 
-    // Periodic autonomous light-wave sweep across TALLAP every 5.8s
-    const sweepCycle = 5.8;
+    // Periodic autonomous light-wave sweep across TALLAP every 5.4s
+    const sweepCycle = 5.4;
     if (time - lastSweepTime > sweepCycle) {
       lastSweepTime = time;
     }
     const sweepElapsed = time - lastSweepTime;
-    const sweepDuration = 2.0;
+    const sweepDuration = 1.9;
     const sweepActive = sweepElapsed >= 0 && sweepElapsed <= sweepDuration;
     const sweepNorm = sweepActive ? -0.2 + (sweepElapsed / sweepDuration) * 1.4 : -1;
 
     drawHolographicBase(sweepNorm);
 
-    // Subtle pointer aura halo
-    if (pointer.active) {
-      const halo = ctx.createRadialGradient(
-        pointer.x,
-        pointer.y,
-        0,
-        pointer.x,
-        pointer.y,
-        pointer.radius * 1.15
-      );
-      halo.addColorStop(0, "rgba(56, 189, 248, 0.11)");
-      halo.addColorStop(0.5, "rgba(99, 102, 241, 0.05)");
-      halo.addColorStop(1, "rgba(99, 102, 241, 0)");
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, pointer.radius * 1.15, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Additive glow blending for vibrant luminous stardust
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
     const brightNodes = [];
+    const cursorArcTargets = [];
+
+    const px = pointer.smoothX;
+    const py = pointer.smoothY;
+    const maxR = pointer.radius * (pointer.down ? 1.65 : 1);
+    const maxRSq = maxR * maxR;
+    const arcRSq = pointer.arcRadius * pointer.arcRadius;
 
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
 
-      // Smooth breathing wave around each particle's letter anchor
-      const breathX = Math.cos(time * p.speed + p.phase) * 1.35;
-      const breathY = Math.sin(time * (p.speed * 0.9) + p.phase) * 1.65;
+      // 3D parallax offset unique to each particle's depth layer
+      const parallaxX = tilt.x * (16 + p.depth * 14);
+      const parallaxY = tilt.y * (12 + p.depth * 10);
 
-      // Autonomous energy-wave lift as the light beam passes over this particle
+      // Smooth breathing wave
+      const breathX = Math.cos(time * p.speed + p.phase) * 1.4;
+      const breathY = Math.sin(time * (p.speed * 0.9) + p.phase) * 1.7;
+
+      // Autonomous energy wave lift
       let waveBoost = 0;
       let waveLiftY = 0;
       if (sweepActive) {
         const distToSweep = Math.abs(p.normX - sweepNorm);
-        if (distToSweep < 0.15) {
-          const factor = 1 - distToSweep / 0.15;
+        if (distToSweep < 0.16) {
+          const factor = 1 - distToSweep / 0.16;
           waveBoost = factor * factor;
-          waveLiftY = -Math.sin(factor * Math.PI) * 13;
+          waveLiftY = -Math.sin(factor * Math.PI) * 15;
         }
       }
 
-      // Smooth staggered intro arrival
-      const arrival = Math.max(0, Math.min(1, (introProgress - p.delay) / 1.05));
+      const arrival = Math.max(0, Math.min(1, (introProgress - p.delay) / 1.0));
       const easeArrival = arrival * arrival * (3 - 2 * arrival);
 
-      const targetX = p.tx + breathX;
-      const targetY = p.ty + breathY + waveLiftY;
+      const targetX = p.tx + parallaxX + breathX;
+      const targetY = p.ty + parallaxY + breathY + waveLiftY;
 
       if (easeArrival > 0) {
         const pull = p.spring * (0.35 + 0.65 * easeArrival);
         p.vx += (targetX - p.x) * pull;
         p.vy += (targetY - p.y) * pull;
       } else {
-        // Gentle swirl before this letter's particles engage
-        const angle = Math.atan2(p.y - height / 2, p.x - width / 2) + 0.02;
-        p.vx += Math.cos(angle) * 0.08;
-        p.vy += Math.sin(angle) * 0.08;
+        const angle = Math.atan2(p.y - height / 2, p.x - width / 2) + 0.025;
+        p.vx += Math.cos(angle) * 0.1;
+        p.vy += Math.sin(angle) * 0.1;
       }
 
-      // Interactive pointer repulsion + tangential swirl
+      // Rich dual-mode cursor physics
       if (pointer.active) {
-        const dx = p.x - pointer.x;
-        const dy = p.y - pointer.y;
+        const dx = p.x - px;
+        const dy = p.y - py;
         const distSq = dx * dx + dy * dy;
-        const maxR = pointer.radius;
-        if (distSq < maxR * maxR && distSq > 0.01) {
+
+        if (distSq < maxRSq && distSq > 0.01) {
           const dist = Math.sqrt(distSq);
-          const force = (1 - dist / maxR) * 5.8;
+          const falloff = 1 - dist / maxR;
           const nx = dx / dist;
           const ny = dy / dist;
-          // Radial push + silky swirl tangent
-          p.vx += nx * force - ny * force * 0.35 + pointer.vx * 0.06;
-          p.vy += ny * force + nx * force * 0.35 + pointer.vy * 0.06;
-          p.energy = Math.min(1, p.energy + force * 0.16);
+
+          if (pointer.down) {
+            // Singularity Gravity Vortex: pull particles into a glowing spinning ring!
+            const orbitRadius = 38 + (i % 7) * 5;
+            const radialPull = (dist - orbitRadius) * 0.065 * falloff;
+            const spin = 4.6 * falloff;
+            p.vx += -nx * radialPull - ny * spin;
+            p.vy += -ny * radialPull + nx * spin;
+            p.energy = Math.min(1, p.energy + falloff * 0.28);
+          } else {
+            // Fluid Vortex Wake + Velocity Shear
+            const speedBoost = 1 + Math.min(2.2, pointer.speed * 0.075);
+            const force = falloff * falloff * 8.2 * speedBoost;
+            p.vx += nx * force - ny * force * 0.45 + pointer.vx * 0.18 * falloff;
+            p.vy += ny * force + nx * force * 0.45 + pointer.vy * 0.18 * falloff;
+            p.energy = Math.min(1, p.energy + falloff * 0.32 * speedBoost);
+          }
+        }
+
+        // Gather closest star nodes for live magnetic energy arcs from the cursor
+        if (p.isStarNode && distSq < arcRSq && cursorArcTargets.length < 22) {
+          cursorArcTargets.push({ p, distSq });
         }
       }
 
-      // Click / tap shockwave impulses
+      // Expanding shockwave impulses
       for (let j = 0; j < shockwaves.length; j++) {
         const sw = shockwaves[j];
         const dx = p.x - sw.x;
         const dy = p.y - sw.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
         const band = Math.abs(dist - sw.radius);
-        if (band < 42) {
-          const impulse = (1 - band / 42) * sw.strength * sw.alpha * 0.25;
+        if (band < 48) {
+          const impulse = (1 - band / 48) * sw.strength * sw.alpha * 0.28;
           p.vx += (dx / dist) * impulse;
           p.vy += (dy / dist) * impulse;
-          p.energy = Math.min(1, p.energy + impulse * 0.15);
+          p.energy = Math.min(1, p.energy + impulse * 0.18);
         }
       }
 
@@ -510,32 +720,42 @@
       p.x += p.vx;
       p.y += p.vy;
 
-      // Energy decay (brightens particles when disturbed or swept)
-      p.energy = Math.max(waveBoost * 0.9, p.energy * 0.92);
+      const velSq = p.vx * p.vx + p.vy * p.vy;
+      p.energy = Math.max(waveBoost * 0.92, Math.min(1, p.energy * 0.91 + Math.min(0.4, velSq * 0.008)));
 
-      // Blend base color toward radiant white-cyan as energy increases
+      // Velocity-reactive iridescent color shift
       const e = p.energy;
-      const r = Math.min(255, Math.round(lerp(p.r, 240, e * 0.78)));
-      const g = Math.min(255, Math.round(lerp(p.g, 249, e * 0.78)));
-      const b = Math.min(255, Math.round(lerp(p.b, 255, e * 0.82)));
+      const r = Math.min(255, Math.round(lerp(p.r, pointer.down ? 245 : 238, e * 0.82)));
+      const g = Math.min(255, Math.round(lerp(p.g, pointer.down ? 208 : 250, e * 0.8)));
+      const b = Math.min(255, Math.round(lerp(p.b, 255, e * 0.85)));
 
-      const shimmer = 0.74 + 0.26 * Math.sin(time * 2.4 + p.phase);
-      const alpha = Math.min(1, (0.62 + e * 0.38) * shimmer);
+      const shimmer = 0.74 + 0.26 * Math.sin(time * 2.5 + p.phase);
+      const alpha = Math.min(1, (0.64 + e * 0.36) * shimmer);
       const radius = p.size * (1 + e * 0.65);
 
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      // Draw kinetic light-streak when particle moves fast, glowing orb at rest
+      if (velSq > 5.5) {
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.2, radius * 1.15);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 2.1, p.y - p.vy * 2.1);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Collect energized star nodes for subtle constellation filaments
-      if (p.isStarNode && (e > 0.22 || i % 3 === 0)) {
+      if (p.isStarNode && (e > 0.2 || i % 3 === 0)) {
         brightNodes.push(p);
       }
     }
 
-    // Draw delicate constellation links between nearby bright star nodes
-    const linkDist = width < 640 ? 28 : 38;
+    // Delicate constellation filaments inside TALLAP
+    const linkDist = width < 640 ? 28 : 40;
     const linkDistSq = linkDist * linkDist;
     ctx.lineWidth = 0.75;
     for (let i = 0; i < brightNodes.length; i++) {
@@ -546,7 +766,7 @@
         const dy = a.y - b.y;
         const dSq = dx * dx + dy * dy;
         if (dSq < linkDistSq) {
-          const strength = (1 - Math.sqrt(dSq) / linkDist) * (0.14 + Math.max(a.energy, b.energy) * 0.35);
+          const strength = (1 - Math.sqrt(dSq) / linkDist) * (0.14 + Math.max(a.energy, b.energy) * 0.42);
           ctx.strokeStyle = `rgba(147, 197, 253, ${strength.toFixed(3)})`;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
@@ -556,28 +776,61 @@
       }
     }
 
+    // Live magnetic energy arcs jumping from cursor to nearby TALLAP star nodes
+    if (pointer.active && cursorArcTargets.length > 0) {
+      ctx.lineWidth = pointer.down ? 1.35 : 0.95;
+      for (let i = 0; i < cursorArcTargets.length; i++) {
+        const { p, distSq } = cursorArcTargets[i];
+        const dist = Math.sqrt(distSq);
+        const strength = (1 - dist / pointer.arcRadius) * (pointer.down ? 0.65 : 0.36);
+        const midX = (px + p.x) * 0.5 + Math.sin(time * 8 + i) * 7;
+        const midY = (py + p.y) * 0.5 + Math.cos(time * 8 + i) * 7;
+
+        ctx.strokeStyle = pointer.down
+          ? `rgba(240, 171, 252, ${strength.toFixed(3)})`
+          : `rgba(103, 232, 249, ${strength.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.quadraticCurveTo(midX, midY, p.x, p.y);
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
 
+    drawCursorRibbonAndSparks();
     drawShockwaves();
+    drawCustomCursor();
 
-    // Decay pointer velocity
-    pointer.vx *= 0.82;
-    pointer.vy *= 0.82;
+    // Decay pointer motion
+    pointer.vx *= 0.78;
+    pointer.vy *= 0.78;
+    pointer.speed = Math.hypot(pointer.vx, pointer.vy);
 
     requestAnimationFrame(animate);
   }
 
   /* --------------------------------------------------------------------------
-     Pointer & Touch Interaction
+     Pointer & Touch Events
      -------------------------------------------------------------------------- */
   function updatePointer(clientX, clientY) {
     if (pointer.active) {
       pointer.vx = clientX - pointer.x;
       pointer.vy = clientY - pointer.y;
+      pointer.speed = Math.hypot(pointer.vx, pointer.vy);
     }
     pointer.x = clientX;
     pointer.y = clientY;
     pointer.active = true;
+
+    cursorTrail.push({ x: clientX, y: clientY, life: 1 });
+    if (cursorTrail.length > 26) cursorTrail.shift();
+
+    // Emit glowing sparks when sweeping the cursor across the stage
+    if (pointer.speed > 4) {
+      const sparkCount = pointer.speed > 22 ? 3 : 1;
+      spawnCursorSparks(clientX, clientY, pointer.vx, pointer.vy, sparkCount, false);
+    }
   }
 
   window.addEventListener("pointermove", (e) => {
@@ -586,18 +839,28 @@
 
   window.addEventListener("pointerdown", (e) => {
     updatePointer(e.clientX, e.clientY);
-    triggerShockwave(e.clientX, e.clientY);
+    pointer.down = true;
+    pointer.holdTime = 0;
+  });
+
+  window.addEventListener("pointerup", (e) => {
+    if (pointer.down) {
+      // Longer hold = bigger supernova release!
+      const power = 1 + Math.min(1.1, pointer.holdTime * 0.9);
+      triggerShockwave(e.clientX, e.clientY, power);
+    }
+    pointer.down = false;
+    pointer.holdTime = 0;
+
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      pointer.active = false;
+    }
   });
 
   window.addEventListener("pointerleave", () => {
     pointer.active = false;
-  });
-
-  window.addEventListener("pointerup", () => {
-    // Keep hover active on mouse, release on touch
-    if (window.matchMedia("(pointer: coarse)").matches) {
-      pointer.active = false;
-    }
+    pointer.down = false;
+    pointer.holdTime = 0;
   });
 
   let resizeTimer = null;
@@ -607,7 +870,7 @@
   });
 
   /* --------------------------------------------------------------------------
-     Boot Sequence (Wait briefly for Space Grotesk font, then sample cleanly)
+     Boot
      -------------------------------------------------------------------------- */
   resize(false);
 

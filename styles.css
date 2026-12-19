@@ -138,7 +138,14 @@ body {
   border: 0;
 }
 
-/* Subtle floating portal dock at bottom center */
+/* Animated angle property for orbiting starlight border */
+@property --portal-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* Luminous floating portal dock at bottom center */
 .portal-dock {
   position: fixed;
   bottom: clamp(1.75rem, 5.5vh, 3.25rem);
@@ -155,7 +162,7 @@ body {
 @keyframes dockFadeIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 14px);
+    transform: translate(-50%, 16px);
   }
   to {
     opacity: 1;
@@ -164,52 +171,163 @@ body {
 }
 
 .portal-pill {
+  --px: 50%;
+  --py: 50%;
+  --mag-x: 0px;
+  --mag-y: 0px;
+
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.68rem 1.3rem;
+  padding: 1.5px;
   border-radius: 999px;
-  font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.84rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: #e2e8f0;
   text-decoration: none;
-  background: rgba(11, 15, 30, 0.62);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   cursor: pointer;
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease, background 0.25s ease;
+  overflow: hidden;
+  transform: translate3d(var(--mag-x), var(--mag-y), 0);
+  box-shadow:
+    0 10px 34px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(99, 102, 241, 0.16);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
 }
 
-.portal-pill:hover,
-.portal-pill:focus-visible {
-  color: #ffffff;
-  background: rgba(18, 24, 48, 0.82);
-  border-color: rgba(56, 189, 248, 0.65);
-  box-shadow: 0 0 28px rgba(56, 189, 248, 0.28), 0 10px 34px rgba(0, 0, 0, 0.55);
-  transform: translateY(-2px);
-  outline: none;
+/* Orbiting electric cyan -> indigo -> orchid conic border */
+.portal-border {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--portal-angle),
+    rgba(34, 211, 238, 0.08) 0deg,
+    rgba(34, 211, 238, 0.95) 55deg,
+    rgba(129, 140, 248, 0.9) 110deg,
+    rgba(232, 121, 249, 0.95) 165deg,
+    rgba(168, 85, 247, 0.12) 230deg,
+    rgba(34, 211, 238, 0.08) 360deg
+  );
+  animation: spinPortalBorder 5.4s linear infinite;
+  z-index: 0;
 }
 
-.portal-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #38bdf8, #c084fc);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+@keyframes spinPortalBorder {
+  to {
+    --portal-angle: 360deg;
+  }
+}
+
+/* Inner frosted cosmic glass surface with live cursor spotlight */
+.portal-surface {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 0.74rem 1.45rem;
+  border-radius: 999px;
+  background:
+    radial-gradient(
+      110px circle at var(--px) var(--py),
+      rgba(56, 189, 248, 0.24),
+      rgba(168, 85, 247, 0.08) 45%,
+      transparent 75%
+    ),
+    rgba(7, 10, 22, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background 0.3s ease;
+}
+
+/* Periodic holographic light sweep synced with TALLAP */
+.portal-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgba(224, 242, 254, 0.22) 48%,
+    rgba(232, 121, 249, 0.16) 54%,
+    transparent 75%
+  );
+  transform: translateX(-140%);
+  animation: portalSweep 5.4s ease-in-out infinite;
+}
+
+@keyframes portalSweep {
+  0%, 62% {
+    transform: translateX(-140%);
+  }
+  88%, 100% {
+    transform: translateX(140%);
+  }
+}
+
+.portal-rune {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
+  animation: runePulse 3.2s ease-in-out infinite alternate;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+}
+
+@keyframes runePulse {
+  0% {
+    transform: scale(0.92) rotate(0deg);
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
+  }
+  100% {
+    transform: scale(1.1) rotate(20deg);
+    filter: drop-shadow(0 0 12px rgba(232, 121, 249, 0.95));
+  }
+}
+
+.portal-label {
+  font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  padding-left: 0.06em;
+  background: linear-gradient(100deg, #e0f2fe 0%, #c7d2fe 52%, #f5d0fe 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: filter 0.25s ease;
 }
 
 .portal-arrow {
   color: #7dd3fc;
-  transition: transform 0.25s ease, color 0.25s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease, filter 0.25s ease;
 }
 
-.portal-pill:hover .portal-arrow {
+.portal-pill:hover,
+.portal-pill:focus-visible {
+  box-shadow:
+    0 0 34px rgba(56, 189, 248, 0.34),
+    0 0 64px rgba(168, 85, 247, 0.22),
+    0 14px 40px rgba(0, 0, 0, 0.65);
+  outline: none;
+}
+
+.portal-pill:hover .portal-rune,
+.portal-pill:focus-visible .portal-rune {
+  transform: scale(1.2) rotate(90deg);
+  filter: drop-shadow(0 0 14px rgba(224, 242, 254, 1));
+}
+
+.portal-pill:hover .portal-label,
+.portal-pill:focus-visible .portal-label {
+  filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.6));
+}
+
+.portal-pill:hover .portal-arrow,
+.portal-pill:focus-visible .portal-arrow {
   color: #ffffff;
-  transform: translate(2px, -2px);
+  transform: translate(3px, -3px);
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.9));
 }
 
 /* Reduced-motion graceful static display */
@@ -228,7 +346,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nebula {
+  .nebula,
+  .portal-border,
+  .portal-sheen,
+  .portal-rune {
     animation: none;
   }
 

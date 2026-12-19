@@ -871,6 +871,48 @@
   });
 
   /* --------------------------------------------------------------------------
+     Magnetic Pull, Inner Spotlight & Canvas Sparks for Portal Pill(s)
+     -------------------------------------------------------------------------- */
+  const portalPills = document.querySelectorAll(".portal-pill");
+  portalPills.forEach((pill) => {
+    let hoverSparkTick = 0;
+
+    pill.addEventListener("pointermove", (e) => {
+      const rect = pill.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const relY = e.clientY - rect.top;
+      pill.style.setProperty("--px", `${relX}px`);
+      pill.style.setProperty("--py", `${relY}px`);
+
+      // Subtle magnetic pull toward cursor (zero-G float)
+      const dx = (relX / rect.width - 0.5) * 14;
+      const dy = (relY / rect.height - 0.5) * 10;
+      pill.style.setProperty("--mag-x", `${dx.toFixed(1)}px`);
+      pill.style.setProperty("--mag-y", `${(dy - 2).toFixed(1)}px`);
+
+      // Emit matching stardust sparks around the pill on the canvas
+      hoverSparkTick++;
+      if (hoverSparkTick % 3 === 0) {
+        const edgeX = rect.left + Math.random() * rect.width;
+        const edgeY = rect.top + Math.random() * rect.height;
+        spawnCursorSparks(edgeX, edgeY, dx * 0.4, dy * 0.4 - 1.5, 1, false);
+      }
+    });
+
+    pill.addEventListener("pointerenter", () => {
+      const rect = pill.getBoundingClientRect();
+      spawnCursorSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, 0, 0, 10, true);
+    });
+
+    pill.addEventListener("pointerleave", () => {
+      pill.style.setProperty("--mag-x", "0px");
+      pill.style.setProperty("--mag-y", "0px");
+      pill.style.setProperty("--px", "50%");
+      pill.style.setProperty("--py", "50%");
+    });
+  });
+
+  /* --------------------------------------------------------------------------
      Boot
      -------------------------------------------------------------------------- */
   resize(false);

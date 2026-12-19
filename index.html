@@ -37,14 +37,27 @@
     <!-- Reduced-motion fallback -->
     <div class="static-fallback" aria-hidden="true">TALLAP</div>
 
-    <!-- Subtle floating portal link -->
+    <!-- Luminous floating portal dock -->
     <nav class="portal-dock" aria-label="Projects">
-      <a href="https://leetgame.tallap.com/" class="portal-pill">
-        <span class="portal-dot" aria-hidden="true"></span>
-        <span class="portal-label">LEETGAME</span>
-        <svg class="portal-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+      <a href="https://leetgame.tallap.com/" class="portal-pill" id="leetgamePill">
+        <span class="portal-border" aria-hidden="true"></span>
+        <span class="portal-sheen" aria-hidden="true"></span>
+        <span class="portal-surface">
+          <svg class="portal-rune" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 1.5L9.9 6.1L14.5 8L9.9 9.9L8 14.5L6.1 9.9L1.5 8L6.1 6.1L8 1.5Z" fill="url(#runeGrad)"/>
+            <defs>
+              <linearGradient id="runeGrad" x1="1.5" y1="1.5" x2="14.5" y2="14.5" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="55%" stop-color="#818cf8"/>
+                <stop offset="100%" stop-color="#e879f9"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <span class="portal-label">LEETGAME</span>
+          <svg class="portal-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
       </a>
     </nav>
   </main>

@@ -12,10 +12,13 @@ A minimal, full-viewport interactive particle & light-sweep animation for **TALL
 
 ## Deploy to Hostinger via Git
 
-1. Push to GitHub:
+1. Push updates anytime:
    ```bash
-   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
-   git push -u origin main
+   git push origin main
    ```
-2. In **Hostinger hPanel → Advanced → Git**, enter your GitHub repo URL, set branch to `main`, leave Install Path blank (`public_html`), click **Create**, and click **Deploy**.
+2. In **Hostinger hPanel → Advanced → Git**, enter:
+   - **Repository**: `https://github.com/anil0225/tallap.git`
+   - **Branch**: `main`
+   - **Install Path**: Leave blank (`public_html`)
+   - Click **Create**, then **Deploy**.
 3. *(Optional)* Copy the **Auto Deployment** Webhook URL from Hostinger and paste it into GitHub **Settings → Webhooks** (`application/json`) so every `git push` deploys automatically.

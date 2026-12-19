@@ -75,6 +75,7 @@
   let time = 0;
   let introProgress = 0;
   let lastSweepTime = -1.8;
+  let isLaunching = false;
 
   /* --------------------------------------------------------------------------
      Utilities
@@ -271,15 +272,16 @@
   /* --------------------------------------------------------------------------
      Dynamic Cursor Sparks & Chromatic Shockwaves
      -------------------------------------------------------------------------- */
-  function spawnCursorSparks(x, y, vx, vy, count = 2, burst = false) {
+  function spawnCursorSparks(x, y, vx, vy, count = 2, burst = false, speedScale = 1) {
+    const maxSparks = burst && speedScale > 1.2 ? 320 : 160;
     for (let i = 0; i < count; i++) {
-      if (cursorSparks.length >= 160) cursorSparks.shift();
+      if (cursorSparks.length >= maxSparks) cursorSparks.shift();
       const angle = burst
         ? Math.random() * Math.PI * 2
         : Math.atan2(vy, vx) + Math.PI + (Math.random() - 0.5) * 1.4;
       const spd = burst
-        ? 2.5 + Math.random() * 7.5
-        : 0.6 + Math.random() * 2.4;
+        ? (2.5 + Math.random() * 8.5) * speedScale
+        : (0.6 + Math.random() * 2.4) * speedScale;
       const c = samplePalette(Math.random());
       cursorSparks.push({
         x: x + (Math.random() - 0.5) * 6,
@@ -287,8 +289,8 @@
         vx: Math.cos(angle) * spd + (burst ? 0 : vx * 0.12),
         vy: Math.sin(angle) * spd + (burst ? 0 : vy * 0.12),
         life: 1,
-        decay: burst ? 0.018 + Math.random() * 0.018 : 0.025 + Math.random() * 0.025,
-        size: burst ? 1.5 + Math.random() * 2.2 : 1 + Math.random() * 1.6,
+        decay: burst ? 0.015 + Math.random() * 0.016 : 0.025 + Math.random() * 0.025,
+        size: burst ? (1.6 + Math.random() * 2.6) * Math.min(1.4, speedScale) : 1 + Math.random() * 1.6,
         r: c.r,
         g: c.g,
         b: c.b,
@@ -301,12 +303,12 @@
       x,
       y,
       radius: 12,
-      maxRadius: Math.max(width, height) * (0.52 + power * 0.15),
-      speed: 14 + power * 3,
+      maxRadius: Math.max(width, height) * (0.52 + power * 0.25),
+      speed: 14 + power * 5,
       strength: 24 * power,
-      alpha: 0.92,
+      alpha: 0.95,
     });
-    spawnCursorSparks(x, y, 0, 0, Math.round(22 * power), true);
+    spawnCursorSparks(x, y, 0, 0, Math.round(24 * power), true, Math.min(1.8, 0.9 + power * 0.35));
   }
 
   /* --------------------------------------------------------------------------
@@ -357,7 +359,7 @@
   }
 
   function drawHolographicBase(sweepNorm) {
-    if (introProgress < 0.3) return;
+    if (introProgress < 0.3 || isLaunching) return;
 
     const fade = Math.min(1, (introProgress - 0.3) / 1.0);
     const offsetX = tilt.x * 16;
@@ -654,14 +656,16 @@
       const targetX = p.tx + parallaxX + breathX;
       const targetY = p.ty + parallaxY + breathY + waveLiftY;
 
-      if (easeArrival > 0) {
-        const pull = p.spring * (0.35 + 0.65 * easeArrival);
-        p.vx += (targetX - p.x) * pull;
-        p.vy += (targetY - p.y) * pull;
-      } else {
-        const angle = Math.atan2(p.y - height / 2, p.x - width / 2) + 0.025;
-        p.vx += Math.cos(angle) * 0.1;
-        p.vy += Math.sin(angle) * 0.1;
+      if (!isLaunching) {
+        if (easeArrival > 0) {
+          const pull = p.spring * (0.35 + 0.65 * easeArrival);
+          p.vx += (targetX - p.x) * pull;
+          p.vy += (targetY - p.y) * pull;
+        } else {
+          const angle = Math.atan2(p.y - height / 2, p.x - width / 2) + 0.025;
+          p.vx += Math.cos(angle) * 0.1;
+          p.vy += Math.sin(angle) * 0.1;
+        }
       }
 
       // Rich dual-mode cursor physics
@@ -715,8 +719,9 @@
         }
       }
 
-      p.vx *= p.friction;
-      p.vy *= p.friction;
+      const drag = isLaunching ? 0.965 : p.friction;
+      p.vx *= drag;
+      p.vy *= drag;
       p.x += p.vx;
       p.y += p.vy;
 
@@ -905,10 +910,94 @@
     });
 
     pill.addEventListener("pointerleave", () => {
+      if (isLaunching) return;
       pill.style.setProperty("--mag-x", "0px");
       pill.style.setProperty("--mag-y", "0px");
       pill.style.setProperty("--px", "50%");
       pill.style.setProperty("--py", "50%");
+    });
+
+    pill.addEventListener("click", (e) => {
+      // Preserve normal modifier-key clicks (Cmd/Ctrl/Shift/Alt open-in-new-tab)
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      if (isLaunching) return;
+
+      const targetUrl = pill.href;
+      const rect = pill.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const veil = document.getElementById("warpVeil");
+
+      // Phase 1: Charge / Ignition (0-190ms)
+      pill.classList.add("is-charging");
+      spawnCursorSparks(cx, cy, 0, 0, 24, true, 0.9);
+
+      // Gentle inward pull toward the portal before the blast
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const dx = cx - p.x;
+        const dy = cy - p.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        p.vx += (dx / dist) * 3.8;
+        p.vy += (dy / dist) * 3.8;
+        p.energy = Math.min(1, p.energy + 0.55);
+      }
+
+      // Phase 2: SUPERNOVA BLAST! (190ms)
+      setTimeout(() => {
+        isLaunching = true;
+        pill.classList.remove("is-charging");
+        pill.classList.add("is-blasting");
+
+        // Triple staggered chromatic shockwaves radiating from the button
+        triggerShockwave(cx, cy, 2.5);
+        setTimeout(() => triggerShockwave(cx, cy, 2.0), 75);
+        setTimeout(() => triggerShockwave(width / 2, height / 2, 2.3), 130);
+
+        // Super-burst of radiant starlight sparks
+        spawnCursorSparks(cx, cy, 0, 0, 95, true, 2.1);
+
+        // Shatter every TALLAP particle outward into blazing comet streaks
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const dx = p.x - cx;
+          const dy = p.y - cy;
+          const dist = Math.hypot(dx, dy) || 1;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const blastSpeed = 14 + Math.random() * 24 + Math.max(0, 14 - dist * 0.015);
+          // Outward radial blast + slight golden spiral twist
+          p.vx = nx * blastSpeed - ny * (blastSpeed * 0.22);
+          p.vy = ny * blastSpeed + nx * (blastSpeed * 0.22);
+          p.energy = 1;
+        }
+
+        // Expanding warp-flash veil synced to the blast epicenter
+        if (veil) {
+          veil.style.setProperty("--blast-x", `${cx}px`);
+          veil.style.setProperty("--blast-y", `${cy}px`);
+          requestAnimationFrame(() => veil.classList.add("is-active"));
+          setTimeout(() => veil.classList.add("is-closing"), 320);
+        }
+      }, 190);
+
+      // Phase 3: Smooth redirect right as the warp blast crests (740ms)
+      setTimeout(() => {
+        window.location.assign(targetUrl);
+      }, 740);
+    });
+  });
+
+  // Cleanly restore state if user navigates back via browser Back button (bfcache)
+  window.addEventListener("pageshow", () => {
+    isLaunching = false;
+    const veil = document.getElementById("warpVeil");
+    if (veil) veil.classList.remove("is-active", "is-closing");
+    portalPills.forEach((pill) => {
+      pill.classList.remove("is-charging", "is-blasting");
+      pill.style.setProperty("--mag-x", "0px");
+      pill.style.setProperty("--mag-y", "0px");
     });
   });
 

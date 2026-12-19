@@ -330,6 +330,75 @@ body {
   filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.9));
 }
 
+/* Click Ignition -> Supernova Dissolve States */
+.portal-pill.is-charging {
+  pointer-events: none;
+  transform: translate3d(0, -3px, 0) scale(1.1);
+  box-shadow:
+    0 0 48px rgba(56, 189, 248, 0.75),
+    0 0 96px rgba(232, 121, 249, 0.55),
+    0 0 18px rgba(255, 255, 255, 0.65);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+
+.portal-pill.is-charging .portal-surface {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(224, 242, 254, 0.42), rgba(99, 102, 241, 0.35) 55%, rgba(12, 16, 36, 0.9) 100%);
+}
+
+.portal-pill.is-charging .portal-rune {
+  transform: scale(1.55) rotate(220deg);
+  filter: drop-shadow(0 0 18px #ffffff);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portal-pill.is-blasting {
+  pointer-events: none;
+  transform: translate3d(0, -8px, 0) scale(1.55);
+  opacity: 0;
+  filter: blur(12px) brightness(1.9);
+  transition:
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.36s ease-out,
+    filter 0.38s ease-out;
+}
+
+/* Expanding Warp-Blast Veil (blends smoothly into LEETGAME's cosmic dark theme) */
+.warp-veil {
+  --blast-x: 50%;
+  --blast-y: 88%;
+
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(
+      circle at var(--blast-x) var(--blast-y),
+      rgba(224, 242, 254, 0.95) 0%,
+      rgba(56, 189, 248, 0.55) 14%,
+      rgba(99, 102, 241, 0.35) 34%,
+      rgba(5, 8, 22, 0.96) 66%,
+      #040612 100%
+    );
+  transform: scale(0.08);
+  transform-origin: var(--blast-x) var(--blast-y);
+  transition: opacity 0.25s ease, transform 0.52s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.warp-veil.is-active {
+  opacity: 1;
+  transform: scale(2.6);
+}
+
+.warp-veil.is-closing {
+  background: #050816;
+  opacity: 1;
+  transform: scale(2.6);
+  transition: background 0.22s ease-out;
+}
+
 /* Reduced-motion graceful static display */
 .static-fallback {
   display: none;

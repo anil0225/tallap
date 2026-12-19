@@ -838,6 +838,7 @@
   });
 
   window.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("a, button")) return;
     updatePointer(e.clientX, e.clientY);
     pointer.down = true;
     pointer.holdTime = 0;

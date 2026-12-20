@@ -931,6 +931,9 @@
 
       // Phase 1: Charge / Ignition (0-190ms)
       pill.classList.add("is-charging");
+      portalPills.forEach((other) => {
+        if (other !== pill) other.classList.add("is-fading");
+      });
       spawnCursorSparks(cx, cy, 0, 0, 24, true, 0.9);
 
       // Gentle inward pull toward the portal before the blast
@@ -995,7 +998,7 @@
     const veil = document.getElementById("warpVeil");
     if (veil) veil.classList.remove("is-active", "is-closing");
     portalPills.forEach((pill) => {
-      pill.classList.remove("is-charging", "is-blasting");
+      pill.classList.remove("is-charging", "is-blasting", "is-fading");
       pill.style.setProperty("--mag-x", "0px");
       pill.style.setProperty("--mag-y", "0px");
     });

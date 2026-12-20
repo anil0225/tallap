@@ -153,8 +153,12 @@ body {
   transform: translateX(-50%);
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: center;
+  gap: 0.9rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   opacity: 0;
   animation: dockFadeIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.5s forwards;
 }
@@ -361,6 +365,30 @@ body {
     transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.36s ease-out,
     filter 0.38s ease-out;
+}
+
+.portal-pill.is-fading {
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.92);
+  filter: blur(6px);
+  transition:
+    transform 0.25s ease-out,
+    opacity 0.22s ease-out,
+    filter 0.22s ease-out;
+}
+
+/* Counter-phase border orbit & sequential sheen ripple for second portal pill */
+.portal-pill--dotnet .portal-border {
+  animation-delay: -2.7s;
+}
+
+.portal-pill--dotnet .portal-sheen {
+  animation-delay: 0.35s;
+}
+
+.portal-pill--dotnet .portal-rune {
+  animation-delay: -1.4s;
 }
 
 /* Expanding Warp-Blast Veil (blends smoothly into LEETGAME's cosmic dark theme) */

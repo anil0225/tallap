@@ -378,9 +378,9 @@ body {
     filter 0.22s ease-out;
 }
 
-/* Counter-phase border orbit & sequential sheen ripple for second portal pill */
+/* Counter-phase border orbit & sequential sheen ripple for portal pills */
 .portal-pill--dotnet .portal-border {
-  animation-delay: -2.7s;
+  animation-delay: -1.8s;
 }
 
 .portal-pill--dotnet .portal-sheen {
@@ -388,7 +388,19 @@ body {
 }
 
 .portal-pill--dotnet .portal-rune {
-  animation-delay: -1.4s;
+  animation-delay: -1.1s;
+}
+
+.portal-pill--db .portal-border {
+  animation-delay: -3.6s;
+}
+
+.portal-pill--db .portal-sheen {
+  animation-delay: 0.7s;
+}
+
+.portal-pill--db .portal-rune {
+  animation-delay: -2.2s;
 }
 
 /* Expanding Warp-Blast Veil (blends smoothly into LEETGAME's cosmic dark theme) */
